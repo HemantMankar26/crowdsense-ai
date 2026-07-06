@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.so
+
+# Virtual environment
+venv/
+env/
+.venv/
+
+# Model weights (too large for GitHub)
+*.pt
+*.pth
+*.weights
+models/
+
+# Data files
+crowd_data.csv
+snapshots/
+*.jpg
+*.png
+*.mp4
+
+# Environment secrets
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db

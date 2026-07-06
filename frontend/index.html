@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CrowdSense AI — Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap');
+
+  :root {
+    --bg:       #080a0f;
+    --panel:    #0e1018;
+    --panel2:   #131620;
+    --border:   #1c2032;
+    --green:    #00e676;
+    --orange:   #ff9800;
+    --red:      #f44336;
+    --yellow:   #ffeb3b;
+    --blue:     #448aff;
+    --cyan:     #00bcd4;
+    --purple:   #ce93d8;
+    --text:     #dde1ed;
+    --muted:    #5a6278;
+    --radius:   12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    padding: 20px 24px 40px;
+  }
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-thumb { background: #1c2032; border-radius: 3px; }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 22px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+  }
+  .logo { font-size: 22px; font-weight: 900; letter-spacing: -1px; }
+  .logo span { background: linear-gradient(90deg,#00e676,#448aff); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .logo small { font-size: 11px; color: var(--muted); display: block; font-weight: 400; letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+  .header-right { display: flex; gap: 10px; align-items: center; }
+  .time { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--muted); }
+
+  /* ── Pills / badges ── */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 13px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    border: 1px solid;
+    transition: all .3s;
+    cursor: default;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; transition: all .3s; }
+
+  /* ── Alert banner ── */
+  .alert-banner {
+    display: none;
+    background: rgba(244,67,54,0.1);
+    border: 1px solid rgba(244,67,54,0.4);
+    border-radius: var(--radius);
+    padding: 14px 20px;
+    margin-bottom: 18px;
+    animation: pulse 1.6s infinite;
+  }
+  .alert-banner.show { display: flex; align-items: center; gap: 14px; }
+  .alert-banner .icon { font-size: 26px; }
+  .alert-banner .title { font-weight: 800; color: var(--red); font-size: 14px; }
+  .alert-banner .msg   { font-size: 13px; color: var(--text); margin-top: 2px; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.65} }
+
+  /* ── Festival mode banner ── */
+  .festival-banner {
+    display: none;
+    background: rgba(255,152,0,0.08);
+    border: 1px solid rgba(255,152,0,0.35);
+    border-radius: var(--radius);
+    padding: 10px 18px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: var(--orange);
+    font-weight: 600;
+    align-items: center;
+    gap: 10px;
+  }
+  .festival-banner.show { display: flex; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    transition: border .3s, box-shadow .3s;
+  }
+  .card.glow-green { border-color: rgba(0,230,118,.4); box-shadow: 0 0 18px rgba(0,230,118,.08); }
+  .card.glow-red   { border-color: rgba(244,67,54,.5); box-shadow: 0 0 18px rgba(244,67,54,.1); }
+  .card.glow-orange{ border-color: rgba(255,152,0,.4); box-shadow: 0 0 18px rgba(255,152,0,.08); }
+  .card-label { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+
+  /* ── Big numbers ── */
+  .big-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 52px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -3px;
+    transition: color .4s;
+  }
+  .big-num-sub { font-size: 11px; color: var(--muted); margin-top: 5px; text-transform: uppercase; letter-spacing: 1px; }
+
+  /* ── Grids ── */
+  .grid-4   { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 16px; }
+  .grid-2   { display: grid; grid-template-columns: 1fr 1fr;       gap: 14px; margin-bottom: 16px; }
+  .grid-3   { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  .grid-mid { display: grid; grid-template-columns: 1.7fr 1fr;     gap: 14px; margin-bottom: 16px; }
+
+  @media(max-width:900px){
+    .grid-4,.grid-3,.grid-mid,.grid-2 { grid-template-columns: 1fr 1fr; }
+  }
+  @media(max-width:560px){
+    .grid-4,.grid-3,.grid-mid,.grid-2 { grid-template-columns: 1fr; }
+  }
+
+  /* ── Detector flags ── */
+  .detector-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 8px; }
+  .det-flag {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    transition: all .3s;
+  }
+  .det-flag.active-orange { background: rgba(255,152,0,.15); border-color: rgba(255,152,0,.5); color: var(--orange); box-shadow: 0 0 8px rgba(255,152,0,.2); }
+  .det-flag.active-red    { background: rgba(244,67,54,.15); border-color: rgba(244,67,54,.5); color: var(--red);    box-shadow: 0 0 8px rgba(244,67,54,.2); }
+  .det-flag.active-yellow { background: rgba(255,235,59,.12); border-color: rgba(255,235,59,.4); color: var(--yellow); }
+  .det-flag.active-purple { background: rgba(206,147,216,.12); border-color: rgba(206,147,216,.4); color: var(--purple); }
+
+  /* ── Video feed ── */
+  #videoFeed {
+    width: 100%; border-radius: 10px;
+    border: 1px solid var(--border);
+    display: block;
+  }
+  .no-feed {
+    height: 200px; display: flex; align-items: center; justify-content: center;
+    background: var(--panel2); border-radius: 10px; color: var(--muted); font-size: 13px;
+  }
+
+  /* ── Heatmap ── */
+  #heatmapImg {
+    width: 100%; border-radius: 10px;
+    border: 1px solid var(--border);
+    display: block;
+  }
+
+  /* ── Stats table ── */
+  .stats-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .stats-table td { padding: 7px 4px; border-bottom: 1px solid var(--border); }
+  .stats-table td:first-child { color: var(--muted); }
+  .stats-table td:last-child  { text-align: right; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+
+  /* ── Alert log ── */
+  .log-item {
+    display: flex; gap: 9px; padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px; align-items: flex-start;
+  }
+  .log-tag {
+    padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700;
+    white-space: nowrap; margin-top: 1px;
+  }
+  .tag-alert  { background: rgba(244,67,54,.2);  color: var(--red);    }
+  .tag-warn   { background: rgba(255,152,0,.2);  color: var(--orange); }
+  .tag-info   { background: rgba(68,138,255,.15); color: var(--blue);  }
+  .log-time   { color: var(--muted); white-space: nowrap; font-family: monospace; font-size: 11px; }
+  .log-msg    { color: var(--text); flex: 1; line-height: 1.4; }
+  #logList    { max-height: 220px; overflow-y: auto; }
+
+  /* ── Controls ── */
+  .btn {
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid;
+    transition: all .2s;
+    letter-spacing: 0.3px;
+  }
+  .btn-orange {
+    background: rgba(255,152,0,.12);
+    border-color: rgba(255,152,0,.4);
+    color: var(--orange);
+  }
+  .btn-orange:hover { background: rgba(255,152,0,.22); }
+  .btn-orange.on {
+    background: rgba(255,152,0,.25);
+    box-shadow: 0 0 12px rgba(255,152,0,.3);
+  }
+  .btn-red {
+    background: rgba(244,67,54,.1);
+    border-color: rgba(244,67,54,.35);
+    color: var(--red);
+  }
+  .btn-red:hover { background: rgba(244,67,54,.2); }
+  .btn-muted {
+    background: var(--panel2);
+    border-color: var(--border);
+    color: var(--muted);
+  }
+  .btn-muted:hover { color: var(--text); }
+
+  /* ── Severity bar ── */
+  .sev-bar { display: flex; gap: 5px; margin-top: 10px; }
+  .sev-seg {
+    flex: 1; height: 6px; border-radius: 3px;
+    background: var(--border); transition: background .4s;
+  }
+  .sev-seg.s1 { }
+  .sev-seg.s2 { }
+  .sev-seg.s3 { }
+  .sev-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Section label ── */
+  .section-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  /* ── Connection dot ── */
+  #connDot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transition: all .3s; }
+  #connDot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  /* ── Footer ── */
+  .footer {
+    margin-top: 28px; text-align: center; color: var(--muted);
+    font-size: 11px; border-top: 1px solid var(--border); padding-top: 14px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══════════════════════════════════════════ -->
+<div class="header">
+  <div class="logo">
+    <span>CrowdSense AI</span>
+    <small>Real-Time Crowd Monitoring System</small>
+  </div>
+  <div class="header-right">
+    <div id="connDot"></div>
+    <div class="pill" id="livepill" style="color:var(--muted);border-color:var(--border);">
+      <span class="dot" id="live-dot" style="background:var(--muted)"></span>
+      OFFLINE
+    </div>
+    <div class="time" id="clockEl">--:--:--</div>
+  </div>
+</div>
+
+<!-- ══ FESTIVAL BANNER ═══════════════════════════════════ -->
+<div class="festival-banner" id="festivalBanner">
+  🎉 <strong>Festival / Event Mode Active</strong> — Thresholds raised. Normal crowd growth will NOT trigger false alerts.
+</div>
+
+<!-- ══ ALERT BANNER ══════════════════════════════════════ -->
+<div class="alert-banner" id="alertBanner">
+  <div class="icon">🚨</div>
+  <div>
+    <div class="title">ALERT TRIGGERED</div>
+    <div class="msg" id="alertMsg">—</div>
+  </div>
+</div>
+
+<!-- ══ TOP STAT CARDS ════════════════════════════════════ -->
+<div class="grid-4">
+  <div class="card" id="countCard">
+    <div class="card-label">People Now</div>
+    <div class="big-num" id="countNum" style="color:var(--green)">0</div>
+    <div class="big-num-sub">Detected & Tracked</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Stream FPS</div>
+    <div class="big-num" id="fpsNum" style="color:var(--yellow)">0</div>
+    <div class="big-num-sub">Frames per second</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Total Alerts</div>
+    <div class="big-num" id="alertCountNum" style="color:var(--orange)">0</div>
+    <div class="big-num-sub">This session</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Peak Count</div>
+    <div class="big-num" id="maxNum" style="color:var(--blue)">0</div>
+    <div class="big-num-sub">Session maximum</div>
+  </div>
+</div>
+
+<!-- ══ SUSPICIOUS ACTIVITY ═══════════════════════════════ -->
+<div class="card" style="margin-bottom:16px">
+  <div class="section-label">
+    AI Suspicious Activity Detectors
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-orange" id="festBtn" onclick="toggleFestival()">🎉 Festival Mode: OFF</button>
+      <button class="btn btn-muted" onclick="clearLog()">Clear Log</button>
+    </div>
+  </div>
+  <div class="detector-row">
+    <div class="det-flag" id="flag-running">🏃 Running / Panic (0)</div>
+    <div class="det-flag" id="flag-surge">📈 Crowd Surge</div>
+    <div class="det-flag" id="flag-hotspot">🔥 Density Hotspot</div>
+    <div class="det-flag" id="flag-loitering">🕰 Loitering (0)</div>
+    <div class="det-flag" id="flag-direction">🧭 Directional Panic</div>
+  </div>
+
+  <!-- Severity bar -->
+  <div class="sev-bar">
+    <div class="sev-seg" id="s1"></div>
+    <div class="sev-seg" id="s2"></div>
+    <div class="sev-seg" id="s3"></div>
+  </div>
+  <div class="sev-label" id="sevLabel">Severity: Normal</div>
+</div>
+
+<!-- ══ MID ROW: Chart + Video ═════════════════════════════ -->
+<div class="grid-mid">
+  <!-- Chart -->
+  <div class="card">
+    <div class="section-label">People Count — Last 60 Readings</div>
+    <canvas id="crowdChart" height="180"></canvas>
+  </div>
+  <!-- Live Feed -->
+  <div class="card">
+    <div class="section-label">Live Camera Feed</div>
+    <div id="feedWrap">
+      <div class="no-feed" id="noFeed">Connecting to server…</div>
+      <img id="videoFeed" src="" alt="Live Feed" style="display:none"
+           onload="document.getElementById('noFeed').style.display='none';this.style.display='block';"
+           onerror="document.getElementById('noFeed').style.display='flex';this.style.display='none';" />
+    </div>
+  </div>
+</div>
+
+<!-- ══ BOTTOM ROW: Heatmap + Stats + Log ════════════════ -->
+<div class="grid-3">
+  <!-- Heatmap -->
+  <div class="card">
+    <div class="section-label">Crowd Density Heatmap</div>
+    <img id="heatmapImg" src="" alt="Heatmap"
+         style="display:none; width:100%; border-radius:8px; border:1px solid var(--border)"
+         onload="this.style.display='block'" />
+    <div id="noHeatmap" class="no-feed" style="height:140px">Loading heatmap…</div>
+  </div>
+
+  <!-- Stats -->
+  <div class="card">
+    <div class="section-label">Session Statistics</div>
+    <table class="stats-table" id="statsTable">
+      <tr><td>Total Frames</td><td id="s-frames">—</td></tr>
+      <tr><td>Avg People</td><td id="s-avg">—</td></tr>
+      <tr><td>Min / Max</td><td id="s-minmax">—</td></tr>
+      <tr><td>Alert Frames</td><td id="s-alerts">—</td></tr>
+      <tr><td>Alert Rate</td><td id="s-rate">—</td></tr>
+      <tr><td>Current FPS</td><td id="s-fps">—</td></tr>
+    </table>
+  </div>
+
+  <!-- Event Log -->
+  <div class="card">
+    <div class="section-label">Event Log <span id="logCount" style="color:var(--muted)">(0)</span></div>
+    <div id="logList">
+      <div style="color:var(--muted);font-size:12px;padding:8px 0">No events yet — system nominal.</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  CrowdSense AI &nbsp;·&nbsp; YOLOv8 + DeepSORT &nbsp;·&nbsp;
+  Flask backend &nbsp;·&nbsp; Crowd threshold: <strong id="thresholdLabel">5</strong> people
+</div>
+
+<!-- ══ CHART.JS INIT ══════════════════════════════════════ -->
+<script>
+const API = "http://localhost:5000";
+const THRESHOLD = 5;
+
+// ── Chart setup ──────────────────────────────────────────
+const ctx = document.getElementById('crowdChart').getContext('2d');
+const chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [{
+      label: 'People',
+      data: [],
+      borderColor: '#00e676',
+      backgroundColor: 'rgba(0,230,118,0.07)',
+      borderWidth: 2,
+      pointRadius: 0,
+      tension: 0.3,
+      fill: true,
+    }]
+  },
+  options: {
+    responsive: true,
+    animation: false,
+    plugins: {
+      legend: { display: false },
+      annotation: {}
+    },
+    scales: {
+      x: { ticks: { color: '#5a6278', maxTicksLimit: 8 }, grid: { color: '#1c2032' } },
+      y: { ticks: { color: '#5a6278' }, grid: { color: '#1c2032' }, beginAtZero: true }
+    }
+  }
+});
+
+// ── State ─────────────────────────────────────────────────
+let logs = [];
+let festivalOn = false;
+let prevAlert = false;
+let prevSuspicious = false;
+let connected = false;
+
+// ── DOM refs ──────────────────────────────────────────────
+const $id = id => document.getElementById(id);
+
+// ── Clock ─────────────────────────────────────────────────
+setInterval(() => {
+  $id('clockEl').textContent = new Date().toLocaleTimeString();
+}, 1000);
+
+// ── Severity bar ──────────────────────────────────────────
+function setSeverity(sev) {
+  const colors = ['var(--border)', 'var(--yellow)', 'var(--orange)', 'var(--red)'];
+  const labels = ['Normal', 'Warning', 'Alert', 'Critical'];
+  const segs = [1, 2, 3];
+  segs.forEach(i => {
+    $id('s' + i).style.background = sev >= i ? colors[sev] : 'var(--border)';
+  });
+  $id('sevLabel').textContent = 'Severity: ' + labels[Math.min(sev, 3)];
+  $id('sevLabel').style.color = colors[sev];
+}
+
+// ── Detector flags ────────────────────────────────────────
+function setFlag(id, active, cls) {
+  const el = $id(id);
+  el.className = 'det-flag' + (active ? ' ' + cls : '');
+}
+
+// ── Connection state ──────────────────────────────────────
+function setConnected(ok) {
+  connected = ok;
+  $id('connDot').className = ok ? 'on' : '';
+  const pill = $id('livepool') || $id('livepool');
+  $id('livepool');
+  const lp = $id('livepool') ? $id('livepool') : document.querySelector('#livepool');
+
+  if (ok) {
+    $id('livepool') && ($id('livepool').textContent = 'LIVE');
+    document.getElementById('livepool') && (document.getElementById('livepool').textContent = 'LIVE');
+  }
+  // update video feed src
+  const vf = $id('videoFeed');
+  if (ok && !vf.src.includes('video_feed')) {
+    vf.src = API + '/video_feed';
+  }
+  const hm = $id('heatmapImg');
+  if (ok && !hm.src.includes('heatmap')) {
+    hm.src = API + '/heatmap';
+    setInterval(() => { hm.src = API + '/heatmap?' + Date.now(); }, 3000);
+  }
+}
+
+// ── Count polling ─────────────────────────────────────────
+async function fetchCount() {
+  try {
+    const r = await fetch(API + '/count');
+    const d = await r.json();
+    if (!connected) {
+      setConnected(true);
+      $id('videoFeed').src = API + '/video_feed';
+      addLog('System connected to server.', 'INFO');
+    }
+
+    const count = d.crowd_count ?? 0;
+    const alert = d.alert ?? false;
+    const sev   = d.severity ?? 0;
+    const sus   = d.suspicious ?? false;
+
+    // big numbers
+    const countEl = $id('countNum');
+    countEl.textContent = count;
+    if (alert)       countEl.style.color = 'var(--red)';
+    else if (count > THRESHOLD * 0.7) countEl.style.color = 'var(--orange)';
+    else             countEl.style.color = 'var(--green)';
+
+    $id('fpsNum').textContent        = d.fps ?? 0;
+    $id('alertCountNum').textContent = d.alert_count ?? 0;
+    $id('maxNum').textContent        = d.max_people ?? 0;
+
+    // alert banner
+    const banner = $id('alertBanner');
+    if (alert) {
+      banner.classList.add('show');
+      $id('alertMsg').textContent = (d.suspicious_msg || '') + ' — ' + count + ' people';
+    } else {
+      banner.classList.remove('show');
+    }
+
+    // festival banner
+    $id('festivalBanner').className = 'festival-banner' + (d.festival_mode ? ' show' : '');
+    festivalOn = !!d.festival_mode;
+    const fb = $id('festBtn');
+    fb.textContent = '🎉 Festival Mode: ' + (festivalOn ? 'ON' : 'OFF');
+    fb.className = 'btn btn-orange' + (festivalOn ? ' on' : '');
+
+    // card glow
+    const cc = $id('countCard');
+    cc.className = 'card ' + (alert ? 'glow-red' : count > 0 ? 'glow-green' : '');
+
+    // severity
+    setSeverity(sev);
+
+    // detector flags
+    const rc = d.running_count ?? 0;
+    setFlag('flag-running', rc >= 3, 'active-orange');
+    $id('flag-running').textContent = `🏃 Running / Panic (${rc})`;
+
+    setFlag('flag-surge', d.surge,    'active-red');
+    setFlag('flag-hotspot', d.hotspot, 'active-red');
+
+    const lc = d.loitering_count ?? 0;
+    setFlag('flag-loitering', lc > 0, 'active-yellow');
+    $id('flag-loitering').textContent = `🕰 Loitering (${lc})`;
+
+    setFlag('flag-direction', d.directional_panic, 'active-purple');
+
+    // log new events
+    if (alert && !prevAlert) {
+      addLog(`CROWD ALERT — ${count} people — ${d.suspicious_msg || 'Threshold exceeded'}`, 'ALERT');
+    }
+    if (sus && !prevSuspicious && !alert) {
+      addLog(`Suspicious: ${d.suspicious_msg}`, 'WARN');
+    }
+    prevAlert      = alert;
+    prevSuspicious = sus;
+
+  } catch(e) {
+    if (connected) addLog('Lost connection to server.', 'WARN');
+    connected = false;
+    $id('connDot').className = '';
+  }
+}
+
+// ── History chart ─────────────────────────────────────────
+async function fetchHistory() {
+  try {
+    const r = await fetch(API + '/history?n=60');
+    const d = await r.json();
+    chart.data.labels   = d.map(p => p.time);
+    chart.data.datasets[0].data = d.map(p => p.count);
+    chart.update('none');
+  } catch(e) {}
+}
+
+// ── Stats ─────────────────────────────────────────────────
+async function fetchStats() {
+  try {
+    const r = await fetch(API + '/stats');
+    const d = await r.json();
+    $id('s-frames').textContent  = d.total_frames  ?? '—';
+    $id('s-avg').textContent     = d.avg_count      ?? '—';
+    $id('s-minmax').textContent  = (d.min_count ?? '—') + ' / ' + (d.max_count ?? '—');
+    $id('s-alerts').textContent  = d.alert_frames   ?? '—';
+    $id('s-rate').textContent    = (d.alert_rate ?? '—') + '%';
+    $id('s-fps').textContent     = d.fps            ?? '—';
+  } catch(e) {}
+}
+
+// ── Log ───────────────────────────────────────────────────
+function addLog(msg, type) {
+  const t = new Date().toLocaleTimeString();
+  logs.unshift({ msg, type, t });
+  if (logs.length > 80) logs.pop();
+  renderLog();
+}
+function renderLog() {
+  const list = $id('logList');
+  if (!logs.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:8px 0">No events yet — system nominal.</div>';
+    $id('logCount').textContent = '(0)';
+    return;
+  }
+  $id('logCount').textContent = `(${logs.length})`;
+  list.innerHTML = logs.map(l =>
+    `<div class="log-item">
+      <span class="log-tag tag-${l.type.toLowerCase()}">${l.type}</span>
+      <span class="log-time">${l.t}</span>
+      <span class="log-msg">${l.msg}</span>
+    </div>`
+  ).join('');
+}
+function clearLog() { logs = []; renderLog(); }
+
+// ── Festival toggle ───────────────────────────────────────
+async function toggleFestival() {
+  const newVal = !festivalOn;
+  try {
+    await fetch(API + '/festival_mode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: newVal })
+    });
+    addLog(`Festival mode ${newVal ? 'ENABLED' : 'DISABLED'} — thresholds ${newVal ? 'raised' : 'normal'}`, 'INFO');
+  } catch(e) {
+    addLog('Could not toggle festival mode — server offline?', 'WARN');
+  }
+}
+
+// ── Poll intervals ────────────────────────────────────────
+fetchCount(); fetchHistory(); fetchStats();
+setInterval(fetchCount,   900);
+setInterval(fetchHistory, 3000);
+setInterval(fetchStats,   5000);
+
+// Start video & heatmap after brief delay
+setTimeout(() => {
+  $id('videoFeed').src = API + '/video_feed';
+  $id('heatmapImg').src = API + '/heatmap';
+  setInterval(() => {
+    $id('heatmapImg').src = API + '/heatmap?' + Date.now();
+  }, 3000);
+}, 1000);
+
+addLog('Dashboard loaded. Connecting to CrowdSense server…', 'INFO');
+</script>
+</body>
+</html>
