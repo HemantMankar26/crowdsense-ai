@@ -24,3 +24,14 @@ python server.py
 Open `frontend/dashboard.html` in browser.
 
 ## Project Structure
+crowdsense/
+├── backend/
+│   ├── server.py
+│   ├── detector.py
+│   ├── tracker.py
+│   ├── suspicious_activity.py
+│   ├── alert.py
+│   ├── data_logger.py
+│   └── requirements.txt
+└── frontend/
+└── dashboard.html
